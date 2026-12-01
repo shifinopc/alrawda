@@ -99,7 +99,7 @@ app.use((err, req, res, next) => {
 });
 
 const port = Number(process.env.PORT || 5000);
-Promise.all([ensureAppUsers(), require('./routes/receiptRequests').ensureTables(), ensureActivityLog(), require('./docNumber').ensureCounter(), require('./routes/masters').ensureAgentSchema(), require('./sessionStore').ensureTable()])
+Promise.all([ensureAppUsers(), require('./routes/receiptRequests').ensureTables(), ensureActivityLog(), require('./docNumber').ensureCounter(), require('./routes/masters').ensureAgentSchema(), require('./sessionStore').ensureTable(), require('./routes/users').ensureCols()])
   .then(() => app.listen(port, () => {
     console.log(`AL RAWDA ERP backend listening on http://localhost:${port}`);
     require('./notify').startScheduler();

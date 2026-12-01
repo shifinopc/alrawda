@@ -180,8 +180,8 @@ async function completeLogin(req, res, user) {
   const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES || '12h' });
   if (sec.singleSession) {
     const iat = jwt.decode(token)?.iat || Math.floor(Date.now() / 1000); // pin cutoff to this token (no skew lockout)
-    await query('UPDATE app_users SET sessions_invalid_before = FROM_UNIXTIME(?) WHERE id = ?', [iat, user.id]).catch(() => {});
-    markInvalid(user.id, iat);
+    await query('UPDATE app_users SET sessions_invalid_before = FROM_UNIXTIME(?), sessions_invalid_reason = ? WHERE id = ?', [iat, 'other-device', user.id]).catch(() => {});
+    markInvalid(user.id, iat, 'other-device'); // this login is what ends the old ones
   }
   await logLoginAttempt({ userId: user.id, username: user.username, ip, userAgent: ua, success: true });
   if (!knownIp && sec.notifyNewDevice) require('../notify').notifyNewDeviceLogin(user, ip, ua); // fire-and-forget
@@ -334,7 +334,7 @@ router.post('/reset-password', forgotLimiter, async (req, res) => {
   await query('UPDATE app_users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [hash, row.user_id]);
   await query('UPDATE password_resets SET used = 1 WHERE id = ?', [row.id]);
   // sign out any existing sessions for that user (the password just changed)
-  await query('UPDATE app_users SET sessions_invalid_before = DATE_ADD(NOW(), INTERVAL 1 SECOND) WHERE id = ?', [row.user_id]).catch(() => {});
+  await query('UPDATE app_users SET sessions_invalid_before = DATE_ADD(NOW(), INTERVAL 1 SECOND), sessions_invalid_reason = ? WHERE id = ?', ['admin', row.user_id]).catch(() => {});
   res.json({ ok: true, message: 'Your password has been reset. Please sign in with your new password.' });
 });
 

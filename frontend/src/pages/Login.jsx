@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, setSession } from '../api';
+import { api, setSession, takeSignoutReason } from '../api';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -11,6 +11,8 @@ export default function Login() {
   const navigate = useNavigate();
 
   const [info, setInfo] = useState('');
+  // why the app sent them here, read once so it clears on the next render
+  const [signedOut] = useState(takeSignoutReason);
   const [mfaToken, setMfaToken] = useState('');  // set when the account requires a 2FA code
   const [code, setCode] = useState('');
 
@@ -65,6 +67,11 @@ export default function Login() {
         <img className="logo-img" src="/stimes-logo.svg" alt="Stimes ERP" />
         <h1>{mfaToken ? 'Two-factor verification' : 'Sign in'}</h1>
         <div className="sub">{mfaToken ? 'Enter the 6-digit code from your authenticator app' : 'Welcome back to Stimes ERP'}</div>
+        {!error && signedOut && (
+          <div className="ls-error" style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}>
+            <i className="ti ti-logout" /> {signedOut}
+          </div>
+        )}
         {error && <div className="ls-error"><i className="ti ti-alert-circle" /> {error}</div>}
         {info && <div className="ls-error" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}><i className="ti ti-mail-check" /> {info}</div>}
 

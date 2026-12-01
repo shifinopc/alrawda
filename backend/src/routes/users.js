@@ -53,6 +53,10 @@ async function ensureCols() {
       ['photo', 'MEDIUMTEXT NULL'],
       ['must_change_password', 'TINYINT(1) NOT NULL DEFAULT 0'],
       ['sessions_invalid_before', 'DATETIME NULL'],
+      // who ended it — 'other-device' (the user's own newer sign-in) or 'admin'.
+      // Recorded, not inferred: a force-logout writes NOW()+1s, which can land on the
+      // same second as a login's own stamp, so the two are not tellable apart by time.
+      ['sessions_invalid_reason', "VARCHAR(20) NULL"],
     ];
     for (const [name, def] of wanted) {
       if (!have.has(name)) {
@@ -203,7 +207,7 @@ router.put('/:id', adminOnly, async (req, res) => {
   );
   if (!r.affectedRows) return res.status(404).json({ error: 'User not found' });
   if (before && (before.role !== p.role || (before.status === 'Active') !== (p.status === 'Active'))) {
-    await query('UPDATE app_users SET sessions_invalid_before = DATE_ADD(NOW(), INTERVAL 1 SECOND) WHERE id = ?', [req.params.id]);
+    await query('UPDATE app_users SET sessions_invalid_before = DATE_ADD(NOW(), INTERVAL 1 SECOND), sessions_invalid_reason = ? WHERE id = ?', ['admin', req.params.id]);
     markInvalid(req.params.id, Math.floor(Date.now() / 1000) + 1);
   }
   // alert management when a role is changed (the security-sensitive case)
@@ -241,8 +245,8 @@ router.post('/:id/force-logout', adminOnly, async (req, res) => {
   await ensureCols();
   // cutoff 1s in the future so tokens issued in the current second are also dropped
   const r = await query(
-    'UPDATE app_users SET sessions_invalid_before = DATE_ADD(NOW(), INTERVAL 1 SECOND) WHERE id = ?',
-    [req.params.id]
+    'UPDATE app_users SET sessions_invalid_before = DATE_ADD(NOW(), INTERVAL 1 SECOND), sessions_invalid_reason = ? WHERE id = ?',
+    ['admin', req.params.id]
   );
   if (!r.affectedRows) return res.status(404).json({ error: 'User not found' });
   markInvalid(req.params.id, Math.floor(Date.now() / 1000) + 1);
@@ -354,3 +358,6 @@ router.get('/:id/activity', async (req, res) => {
 });
 
 module.exports = router;
+// run at startup: sessionGuard reads sessions_invalid_reason on every request, so the
+// column cannot wait for someone to open User Management first.
+module.exports.ensureCols = ensureCols;

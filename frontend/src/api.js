@@ -31,6 +31,30 @@ export const clearSession = () => {
 // Set VITE_API_BASE (e.g. https://stimesapi.ionob.in) for a split frontend/backend deploy.
 export const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 
+// why the user landed back on the login screen, read once by the login page
+export const SIGNOUT_KEY = 'alrawda_signout';
+const SIGNED_OUT = {
+  expired: 'Your session timed out. Please sign in again.',
+  'other-device': 'You signed in on another device, which ended this session.',
+  'admin-logout': 'An administrator ended your session.',
+  revoked: 'This device was signed out.',
+  'no-token': 'Please sign in to continue.',
+};
+// Answered once per page load: React StrictMode runs a useState initialiser twice in
+// development, and a read that cleared as it went returned the message to the first
+// call and nothing to the second — which is the one React keeps.
+let taken;
+/** Message for the sign-out that just happened, if any. */
+export function takeSignoutReason() {
+  if (taken !== undefined) return taken;
+  try {
+    const code = sessionStorage.getItem(SIGNOUT_KEY);
+    if (code) sessionStorage.removeItem(SIGNOUT_KEY);
+    taken = SIGNED_OUT[code] || '';
+  } catch { taken = ''; }
+  return taken;
+}
+
 async function request(method, path, body) {
   const headers = { 'Content-Type': 'application/json' };
   const token = getToken();
@@ -40,12 +64,16 @@ async function request(method, path, body) {
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (res.status === 401 && !path.includes('/auth/login')) {
-    clearSession();
-    window.location.href = '/login';
-    throw new Error('Session expired');
-  }
   const data = await res.json().catch(() => ({}));
+  // Only the auth middleware ends a session, and it says so with `code`. Other 401s —
+  // a mistyped current password, a bad 2FA code — are ordinary errors: signing the
+  // user out for those threw away their work and hid the real message.
+  if (res.status === 401 && SIGNED_OUT[data.code]) {
+    clearSession();
+    try { sessionStorage.setItem(SIGNOUT_KEY, data.code); } catch { /* private mode */ }
+    window.location.href = '/login';
+    throw new Error(data.error || 'Session expired');
+  }
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
