@@ -338,8 +338,8 @@ export default function Approval() {
       )}
 
       <Panel
-        title="Approved & locked"
-        sub={search ? `${shownProcessed.length} match(es)` : 'Recently processed requests'}
+        title="Processed requests"
+        sub={search ? `${shownProcessed.length} match(es)` : 'Approved and rejected, newest first'}
         bodyStyle={{ padding: 0 }}
         toolbar={
           <div className="searchbox" style={{ maxWidth: 280 }}>
@@ -360,7 +360,7 @@ export default function Approval() {
           <table className="tbl">
             <thead>
               <tr>
-                <th>Request No</th><th>Requested on</th><th>Requested by</th><th>Approved by</th><th>Approved on</th>
+                <th>Request No</th><th>Requested on</th><th>Requested by</th><th>Decided by</th><th>Decided on</th>
                 <th className="num">Receipts</th><th className="num">Approved</th><th className="num">Returned</th>
                 <th className="num">Total</th><th>Status</th><th>Action</th>
               </tr>
