@@ -16,6 +16,12 @@ const pool = mysql.createPool({
   namedPlaceholders: true,
 });
 
+// Every connection writes and reads in UTC, whatever the host's clock is set to. The
+// production server already runs UTC, so this changes nothing there — it stops a host
+// with a local-time clock (a dev machine, or a future server move) from silently
+// writing timestamps in another zone, which the UI could not then tell apart.
+pool.on('connection', (conn) => { conn.query("SET time_zone = '+00:00'"); });
+
 async function query(sql, params) {
   const [rows] = await pool.query(sql, params);
   return rows;

@@ -259,7 +259,7 @@ export default function ReceiptRequest() {
           <table className="tbl">
             <thead>
               <tr>
-                <th>Request No</th><th>Requested on</th><th>Note</th><th>Requested by</th><th>Approved by</th><th>Approved on</th>
+                <th>Request No</th><th>Requested on</th><th>Note</th><th>Requested by</th><th>Decided by</th><th>Decided on</th>
                 <th className="num">Receipts</th><th className="num">Total</th><th>Status</th>
               </tr>
             </thead>
@@ -270,7 +270,7 @@ export default function ReceiptRequest() {
                   <td>{fmtDateTimeOr0(q.created_at, q.request_date)}</td>
                   <td>{q.note || <span className="muted">—</span>}</td>
                   <td>{q.created_by_name || '—'}</td>
-                  <td>{q.status === 'Approved' ? (q.processed_by_name || '—') : <span className="muted">—</span>}</td>
+                  <td>{q.processed_by_name || <span className="muted">—</span>}</td>
                   <td>{q.processed_at ? fmtDateTime(q.processed_at) : <span className="muted">—</span>}</td>
                   <td className="num">{q.receiptCount}</td>
                   <td className="num">{fmtMoney(q.total)}</td>

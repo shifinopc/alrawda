@@ -1,3 +1,5 @@
+import { getAppTimeZone } from './countries.js'; // explicit .js so this module runs under plain node too
+
 const TOKEN_KEY = 'alrawda_token';
 const USER_KEY = 'alrawda_user';
 const MUSTCHANGE_KEY = 'alrawda_mustchange';
@@ -29,7 +31,7 @@ export const clearSession = () => {
 
 // Base URL for the API. Empty = same origin (relative /api, dev proxy).
 // Set VITE_API_BASE (e.g. https://stimesapi.ionob.in) for a split frontend/backend deploy.
-export const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+export const API_BASE = (import.meta.env?.VITE_API_BASE || '').replace(/\/$/, ''); // ?. so this module imports outside Vite (tests)
 
 // why the user landed back on the login screen, read once by the login page
 export const SIGNOUT_KEY = 'alrawda_signout';
@@ -165,13 +167,27 @@ export const fmtDate = (v) => {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
-// date + time — use for real timestamps (created_at, login times, activity, history)
+// date + time — use for real timestamps (created_at, login times, activity, history).
+// NOT for business dates (invoice/receipt/departure): those carry no time zone and must
+// stay exactly as entered — use fmtDate for them.
+//
+// The server stores these in UTC (db.js pins every connection to +00:00) and sends them
+// as a bare 'YYYY-MM-DD HH:MM:SS', which a browser would read as ITS OWN local time. The
+// office is in Qatar, so a Doha clerk was shown 09:55 for something done at 12:55. Read
+// the bare form as UTC and print it in the region's zone, the one Settings already sets.
+const asInstant = (v) => {
+  if (typeof v !== 'string') return new Date(v);
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))) : new Date(v);
+};
 export const fmtDateTime = (v) => {
   if (!v) return '—';
-  const d = new Date(v);
+  const d = asInstant(v);
   if (isNaN(d)) return String(v);
-  const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const tz = getAppTimeZone();
+  const opts = tz ? { timeZone: tz } : {};
+  const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', ...opts });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', ...opts });
   return `${date} ${time}`;
 };
 
